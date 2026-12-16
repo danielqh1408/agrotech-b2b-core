@@ -15,3 +15,25 @@ class ExpenseCategory(StrEnum):
 class CapexAllocationMethod(StrEnum):
     BY_HEAD_COUNT = "BY_HEAD_COUNT"
     EQUAL_PER_LOT = "EQUAL_PER_LOT"
+
+
+class FinancialLotType(StrEnum):
+    BREEDING = "BREEDING"
+    FATTENING = "FATTENING"
+
+
+class TimelineEventKind(StrEnum):
+    PURCHASE = "PURCHASE"
+    BIRTH = "BIRTH"
+    WEANING = "WEANING"
+    INTERNAL_TRANSFER_OUT = "INTERNAL_TRANSFER_OUT"
+    INTERNAL_TRANSFER_IN = "INTERNAL_TRANSFER_IN"
+    WEIGHING = "WEIGHING"
+    DEATH = "DEATH"
+    SALE = "SALE"
+    CULL_SALE = "CULL_SALE"
+
+
+class MarginSimulationBasis(StrEnum):
+    CURRENT = "CURRENT"
+    PROJECTED = "PROJECTED"

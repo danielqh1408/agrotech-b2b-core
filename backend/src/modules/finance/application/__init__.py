@@ -1,3 +1,53 @@
-from src.modules.finance.application.ports import LotExpenseRepositoryPort
+from src.modules.finance.application.dtos import (
+    CreateCapexAssetCommand,
+    DeactivateCapexAssetCommand,
+    GetLotFinancialSummaryQuery,
+    InventoryConsumedHandlingResult,
+    ListCapexAssetsQuery,
+    ListLotExpensesQuery,
+    RecordLotExpenseCommand,
+    RecordLotExpenseResult,
+    SimulateLotSaleMarginCommand,
+    to_capex_asset_snapshot,
+    to_expense_snapshot,
+)
+from src.modules.finance.application.ports import (
+    CapexAssetRepositoryPort,
+    FinanceUnitOfWorkPort,
+    LotExpenseRepositoryPort,
+)
+from src.modules.finance.application.use_cases import (
+    CreateCapexAssetUseCase,
+    DeactivateCapexAssetUseCase,
+    GetLotFinancialSummaryUseCase,
+    HandleInventoryConsumedEventUseCase,
+    ListCapexAssetsUseCase,
+    ListLotExpensesUseCase,
+    RecordLotExpenseUseCase,
+    SimulateLotSaleMarginUseCase,
+)
 
-__all__ = ["LotExpenseRepositoryPort"]
+__all__ = [
+    "CapexAssetRepositoryPort",
+    "CreateCapexAssetCommand",
+    "CreateCapexAssetUseCase",
+    "DeactivateCapexAssetCommand",
+    "DeactivateCapexAssetUseCase",
+    "FinanceUnitOfWorkPort",
+    "GetLotFinancialSummaryQuery",
+    "GetLotFinancialSummaryUseCase",
+    "HandleInventoryConsumedEventUseCase",
+    "InventoryConsumedHandlingResult",
+    "ListCapexAssetsQuery",
+    "ListCapexAssetsUseCase",
+    "ListLotExpensesQuery",
+    "ListLotExpensesUseCase",
+    "LotExpenseRepositoryPort",
+    "RecordLotExpenseCommand",
+    "RecordLotExpenseResult",
+    "RecordLotExpenseUseCase",
+    "SimulateLotSaleMarginCommand",
+    "SimulateLotSaleMarginUseCase",
+    "to_capex_asset_snapshot",
+    "to_expense_snapshot",
+]

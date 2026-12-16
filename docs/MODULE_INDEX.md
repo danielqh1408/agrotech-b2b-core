@@ -33,7 +33,7 @@ Use this index for single-hop navigation to target files without scanning the re
 - `backend/alembic/env.py` — Offline/online migration runner using `get_direct_db_url()`.
 - `backend/alembic/versions/001_initial_isolated_schemas.py` — Initial DDL for all 5 schemas, ENUMs, constraints, append-only triggers, and fail-closed RLS policies.
 - `backend/scripts/provision_neon_runtime_role.sql` — Least-privilege `app_runtime` (`NOBYPASSRLS`) and `marketplace_runtime` provisioning script.
-- `backend/src/main.py` — FastAPI entry point, `lifespan` startup outbox drain, `IdentityContainer`, `ProductionContainer`, and `InventoryContainer` composition root wiring, `OutboxPump` state binding, CORS middleware, router registration, and `GET /health`.
+- `backend/src/main.py` — FastAPI entry point, `lifespan` startup outbox drain, `IdentityContainer`, `ProductionContainer`, `InventoryContainer`, and `FinanceContainer` composition root wiring, `inventory.consumed.v1` outbox consumer registration, `OutboxPump` state binding, CORS middleware, router registration, and `GET /health`.
 - `backend/src/shared/config.py` — Pydantic `Settings` (`POOLED_DB_URL`, `DIRECT_DB_URL`, `CORS_ALLOWED_ORIGINS`, `JWT_*`, `AUTH_COOKIE_*`).
 - `backend/src/shared/database.py` — SQLAlchemy `Base`, pooled async engine (`statement_cache_size=0`), `get_direct_db_url()`, and `TenantUnitOfWork` (`SET LOCAL`, `organization_id` property).
 - `backend/src/shared/kernel/errors.py` — `DomainError`, `InvariantViolationError`, `ConcurrencyConflictError`.
@@ -125,14 +125,43 @@ Use this index for single-hop navigation to target files without scanning the re
   - `backend/src/modules/inventory/presentation/dependencies.py` — `InventoryOutboxPumpPort` and FastAPI presentation dependency providers for `InventoryContainer` and `InventoryUnitOfWorkPort`.
   - `backend/src/modules/inventory/presentation/router.py` — `/api/v1/inventory/items*` routes (`items`, `{item_id}`, `{item_id}/movements`, `{item_id}/purchases`, `{item_id}/consumptions`, `{item_id}/adjustments`).
 - `finance`:
-  - `backend/src/modules/finance/domain/enums.py` — `ExpenseCategory`, `CapexAllocationMethod`.
-  - `backend/src/modules/finance/application/ports.py` — `LotExpenseRepositoryPort`.
-  - `backend/src/modules/finance/infrastructure/models.py` — `LotExpenseModel`, `CapexAssetModel`.
-  - `backend/src/modules/finance/contracts/dtos.py` — `LotCostSummaryDTO`.
-  - `backend/src/modules/finance/presentation/router.py` — `/api/v1/finance` router skeleton.
+  - `backend/src/modules/finance/domain/enums.py` — `ExpenseCategory`, `CapexAllocationMethod`, `FinancialLotType`, `TimelineEventKind`, and `MarginSimulationBasis`.
+  - `backend/src/modules/finance/domain/exceptions.py` — `FinanceError`, `FinanceValidationError`, `InvalidFinanceFieldError`, `ReservedExpenseCategoryError`, `InvalidMarginSimulationError`, `FinanceNotFoundError`, `LotExpenseNotFoundError`, `CapexAssetNotFoundError`, `TargetLotNotFoundError`, `FinanceConflictError`, `ClosedTargetLotError`, `DuplicateClientEventError`, `DuplicateSourceEventError`, and `ConcurrencyConflictError`.
+  - `backend/src/modules/finance/domain/value_objects.py` — Expense/asset text normalizers, `parse_labor_hours()`, money/int/datetime validators, and `derive_inventory_consumption_client_event_id()`.
+  - `backend/src/modules/finance/domain/entities.py` — `LotExpense` (`create_direct`, `create_from_inventory_consumption`) and `CapexAsset` (`create`, `deactivate`, `daily_amortization_rate`, `amortization_end_date`).
+  - `backend/src/modules/finance/domain/capex_amortizer.py` — `ActiveFarmLotShare`, `AssetLotAmortization`, `calculate_asset_amortization_for_lot()`, and `calculate_total_capex_amortization_for_lot()`.
+  - `backend/src/modules/finance/domain/break_even_calculator.py` — `LotTimelineEvent`, `LotCostBreakdown`, `BreakEvenMetrics`, `calculate_lot_cost_breakdown()`, and `calculate_break_even_metrics()`.
+  - `backend/src/modules/finance/domain/mortality_loss_calculator.py` — `MortalityEconomicImpact` and `calculate_mortality_economic_loss()`.
+  - `backend/src/modules/finance/domain/margin_simulator.py` — `MarginSimulationResult` and `simulate_lot_sale_margin()`.
+  - `backend/src/modules/finance/domain/ports.py` — `LotExpenseRepositoryPort`, `CapexAssetRepositoryPort`, and `FinanceUnitOfWorkPort`.
+  - `backend/src/modules/finance/application/ports.py` — Re-exports `LotExpenseRepositoryPort`, `CapexAssetRepositoryPort`, and `FinanceUnitOfWorkPort`.
+  - `backend/src/modules/finance/application/dtos.py` — Command/query/result DTOs and snapshot mappers (`to_expense_snapshot`, `to_capex_asset_snapshot`).
+  - `backend/src/modules/finance/application/use_cases/_evaluator.py` — Shared `evaluate_lot_financials()` orchestration helper.
+  - `backend/src/modules/finance/application/use_cases/record_lot_expense.py` — `RecordLotExpenseUseCase`.
+  - `backend/src/modules/finance/application/use_cases/list_lot_expenses.py` — `ListLotExpensesUseCase`.
+  - `backend/src/modules/finance/application/use_cases/create_capex_asset.py` — `CreateCapexAssetUseCase`.
+  - `backend/src/modules/finance/application/use_cases/list_capex_assets.py` — `ListCapexAssetsUseCase`.
+  - `backend/src/modules/finance/application/use_cases/deactivate_capex_asset.py` — `DeactivateCapexAssetUseCase`.
+  - `backend/src/modules/finance/application/use_cases/handle_inventory_consumed_event.py` — `HandleInventoryConsumedEventUseCase`.
+  - `backend/src/modules/finance/application/use_cases/get_lot_financial_summary.py` — `GetLotFinancialSummaryUseCase`.
+  - `backend/src/modules/finance/application/use_cases/simulate_lot_sale_margin.py` — `SimulateLotSaleMarginUseCase`.
+  - `backend/src/modules/finance/infrastructure/models.py` — `LotExpenseModel` and `CapexAssetModel`.
+  - `backend/src/modules/finance/infrastructure/repository.py` — `SqlAlchemyLotExpenseRepository`, `SqlAlchemyCapexAssetRepository`, `SqlAlchemyFinanceUnitOfWork`, and `SqlAlchemySessionFinanceUnitOfWork`.
+  - `backend/src/modules/finance/infrastructure/outbox_handlers.py` — `FINANCE_INVENTORY_CONSUMPTION_CONSUMER` and `build_inventory_consumed_outbox_handler()`.
+  - `backend/src/modules/finance/infrastructure/query_adapter.py` — `SqlAlchemyFinanceQueryAdapter`.
+  - `backend/src/modules/finance/infrastructure/container.py` — `FinanceContainer`, `FinanceUoWFactory`, `default_finance_uow_factory()`, and `build_finance_container()`.
+  - `backend/src/modules/finance/contracts/dtos.py` — `LotCostSummaryDTO`, `LotExpenseSnapshot`, `CapexAssetSnapshot`, `LotFinancialSummarySnapshot`, and `LotMarginSimulationSnapshot`.
+  - `backend/src/modules/finance/contracts/ports.py` — `FinanceQueryPort`.
+  - `backend/src/modules/finance/presentation/schemas.py` — Strict Pydantic v2 request/response schemas rejecting binary `float` and `bool` inputs.
+  - `backend/src/modules/finance/presentation/dependencies.py` — FastAPI presentation dependency providers for `FinanceContainer` and `FinanceUnitOfWorkPort`.
+  - `backend/src/modules/finance/presentation/router.py` — `/api/v1/finance/*` routes (`expenses`, `lots/{lot_id}/expenses`, `capex-assets`, `capex-assets/{asset_id}/deactivate`, `lots/{lot_id}/summary`, `lots/{lot_id}/simulate-margin`).
 
 ### Backend Tests (`backend/tests/unit/`)
 - `backend/tests/unit/test_config_cors.py` — `CORS_ALLOWED_ORIGINS` parsing, JWT/cookie `Settings` security invariants, and `OutboxDeliveryModel.status` PostgreSQL ENUM tests.
+- `backend/tests/unit/test_finance_domain.py` — Expense/unpaid labor invariants, CAPEX daily amortization and farm-level proration, Fattening/Breeding break-even parity, chronological mortality loss, and margin simulation tests.
+- `backend/tests/unit/test_finance_adapters.py` — `finance` ORM-to-DDL alignment, repository `IntegrityError` / optimistic lock translation, `FinanceQueryPort` compliance, and fail-closed `InProcessOutboxPump` delivery of `inventory.consumed.v1`.
+- `backend/tests/unit/test_finance_use_cases.py` — Unit tests for all 8 `finance` use cases, `client_event_id` / `source_event_id` idempotency, CAPEX optimistic locking, and lot evaluation parity.
+- `backend/tests/unit/test_finance_http_contracts.py` — FastAPI HTTP contract tests for `/api/v1/finance/*`, RBAC, cross-tenant `SET LOCAL` isolation, strict float/bool `422` rejection, `INVENTORY_CONSUMPTION` blocking, `404`/`409` conflicts, and end-to-end `inventory` outbox mirroring.
 - `backend/tests/unit/test_identity_domain.py` — `EmailAddress` normalization/validation, entity invariants, and `OrganizationMemberModel` PostgreSQL ENUM tests.
 - `backend/tests/unit/test_identity_adapters.py` — `Argon2PasswordHasher`, `JwtTokenProvider`, and `SqlAlchemyIdentityRepository` race-condition `IntegrityError` mapping tests.
 - `backend/tests/unit/test_identity_use_cases.py` — Unit tests for `RegisterOrganizationUseCase`, `AuthenticateUserUseCase`, `RefreshSessionUseCase`, and `GetCurrentActorUseCase`.

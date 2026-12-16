@@ -2,7 +2,18 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Date, DateTime, Integer, Numeric, String, Text, func
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import ENUM as PG_ENUM
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -13,7 +24,23 @@ from src.shared.database import Base
 
 class LotExpenseModel(Base):
     __tablename__ = "lot_expenses"
-    __table_args__ = {"schema": "finance"}
+    __table_args__ = (
+        CheckConstraint(
+            "labor_hours IS NULL OR labor_hours >= 0",
+            name="ck_lot_expenses_non_negative_labor_hours",
+        ),
+        UniqueConstraint(
+            "organization_id",
+            "client_event_id",
+            name="uq_lot_expenses_org_client_event",
+        ),
+        UniqueConstraint(
+            "organization_id",
+            "source_event_id",
+            name="uq_lot_expenses_org_source_event",
+        ),
+        {"schema": "finance"},
+    )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     organization_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
@@ -42,7 +69,17 @@ class LotExpenseModel(Base):
 
 class CapexAssetModel(Base):
     __tablename__ = "capex_assets"
-    __table_args__ = {"schema": "finance"}
+    __table_args__ = (
+        CheckConstraint(
+            "initial_cost_cop >= 0",
+            name="ck_capex_assets_non_negative_cost",
+        ),
+        CheckConstraint(
+            "useful_life_months > 0",
+            name="ck_capex_assets_positive_life",
+        ),
+        {"schema": "finance"},
+    )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     organization_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
@@ -60,7 +97,12 @@ class CapexAssetModel(Base):
         nullable=False,
     )
     target_lot_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
-    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    version: Mapped[int] = mapped_column(
+        Integer,
+        default=1,
+        server_default=text("1"),
+        nullable=False,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

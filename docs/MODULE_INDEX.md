@@ -33,7 +33,7 @@ Use this index for single-hop navigation to target files without scanning the re
 - `backend/alembic/env.py` — Offline/online migration runner using `get_direct_db_url()`.
 - `backend/alembic/versions/001_initial_isolated_schemas.py` — Initial DDL for all 5 schemas, ENUMs, constraints, append-only triggers, and fail-closed RLS policies.
 - `backend/scripts/provision_neon_runtime_role.sql` — Least-privilege `app_runtime` (`NOBYPASSRLS`) and `marketplace_runtime` provisioning script.
-- `backend/src/main.py` — FastAPI entry point, `lifespan` startup outbox drain, `IdentityContainer` and `ProductionContainer` composition root wiring, `OutboxPump` state binding, CORS middleware, router registration, and `GET /health`.
+- `backend/src/main.py` — FastAPI entry point, `lifespan` startup outbox drain, `IdentityContainer`, `ProductionContainer`, and `InventoryContainer` composition root wiring, `OutboxPump` state binding, CORS middleware, router registration, and `GET /health`.
 - `backend/src/shared/config.py` — Pydantic `Settings` (`POOLED_DB_URL`, `DIRECT_DB_URL`, `CORS_ALLOWED_ORIGINS`, `JWT_*`, `AUTH_COOKIE_*`).
 - `backend/src/shared/database.py` — SQLAlchemy `Base`, pooled async engine (`statement_cache_size=0`), `get_direct_db_url()`, and `TenantUnitOfWork` (`SET LOCAL`, `organization_id` property).
 - `backend/src/shared/kernel/errors.py` — `DomainError`, `InvariantViolationError`, `ConcurrencyConflictError`.
@@ -98,12 +98,32 @@ Use this index for single-hop navigation to target files without scanning the re
   - `backend/src/modules/production/presentation/dependencies.py` — `OutboxPumpPort` and FastAPI presentation dependency providers for `ProductionContainer` and `ProductionUnitOfWorkPort`.
   - `backend/src/modules/production/presentation/router.py` — `/api/v1/{farms,lots,lots/transfers,lots/{lot_id},lots/{lot_id}/events,lots/{lot_id}/close}` routes.
 - `inventory`:
-  - `backend/src/modules/inventory/domain/enums.py` — `InventoryMovementType`.
-  - `backend/src/modules/inventory/application/ports.py` — `InventoryItemRepositoryPort`.
-  - `backend/src/modules/inventory/infrastructure/models.py` — `InventoryItemModel`, `InventoryMovementModel`.
-  - `backend/src/modules/inventory/contracts/dtos.py` — `InventoryItemBalanceDTO`.
-  - `backend/src/modules/inventory/contracts/events.py` — `InventoryConsumptionPostedPayload`.
-  - `backend/src/modules/inventory/presentation/router.py` — `/api/v1/inventory` router skeleton.
+  - `backend/src/modules/inventory/domain/enums.py` — `InventoryMovementType` (`PURCHASE`, `CONSUMPTION`, `ADJUSTMENT`).
+  - `backend/src/modules/inventory/domain/exceptions.py` — `InventoryError`, `InvalidInventoryOperationError`, `InventoryNotFoundError`, `InventoryItemNotFoundError`, `TargetLotNotFoundError`, `InventoryConflictError`, `DuplicateInventoryItemError`, `InsufficientStockError`, `ClosedTargetLotError`, `DuplicateClientEventError`, and `ConcurrencyConflictError`.
+  - `backend/src/modules/inventory/domain/value_objects.py` — `UnitOfMeasure`, `normalize_sku()`, `normalize_item_name()`, `normalize_notes()`, `require_aware_datetime()`, `require_non_negative_money()`, and `parse_signed_quantity_delta()`.
+  - `backend/src/modules/inventory/domain/cpp_calculator.py` — `PurchaseValuationResult`, `ConsumptionValuationResult`, `AdjustmentValuationResult`, `calculate_purchase_cpp()`, `calculate_consumption_valuation()`, and `calculate_adjustment_valuation()`.
+  - `backend/src/modules/inventory/domain/entities.py` — `InventoryItem` and `InventoryMovement`.
+  - `backend/src/modules/inventory/domain/ports.py` — `InventoryItemRepositoryPort`, `InventoryMovementRepositoryPort`, `InventoryOutboxPort`, and `InventoryUnitOfWorkPort`.
+  - `backend/src/modules/inventory/application/ports.py` — Re-exports `InventoryItemRepositoryPort`, `InventoryMovementRepositoryPort`, `InventoryOutboxPort`, and `InventoryUnitOfWorkPort`.
+  - `backend/src/modules/inventory/application/dtos.py` — Command/query/result DTOs and snapshot mappers (`to_item_snapshot`, `to_movement_snapshot`).
+  - `backend/src/modules/inventory/application/use_cases/_replay.py` — `resolve_movement_replay()` shared idempotency helper.
+  - `backend/src/modules/inventory/application/use_cases/create_inventory_item.py` — `CreateInventoryItemUseCase`.
+  - `backend/src/modules/inventory/application/use_cases/list_inventory_items.py` — `ListInventoryItemsUseCase`.
+  - `backend/src/modules/inventory/application/use_cases/get_inventory_item_detail.py` — `GetInventoryItemDetailUseCase`.
+  - `backend/src/modules/inventory/application/use_cases/list_inventory_movements.py` — `ListInventoryMovementsUseCase`.
+  - `backend/src/modules/inventory/application/use_cases/record_inventory_purchase.py` — `RecordInventoryPurchaseUseCase`.
+  - `backend/src/modules/inventory/application/use_cases/record_inventory_consumption.py` — `RecordInventoryConsumptionUseCase`.
+  - `backend/src/modules/inventory/application/use_cases/record_inventory_adjustment.py` — `RecordInventoryAdjustmentUseCase`.
+  - `backend/src/modules/inventory/infrastructure/models.py` — `InventoryItemModel` and `InventoryMovementModel`.
+  - `backend/src/modules/inventory/infrastructure/repository.py` — `SqlAlchemyInventoryItemRepository`, `SqlAlchemyInventoryMovementRepository`, `SqlAlchemyInventoryOutboxAdapter`, and `SqlAlchemyInventoryUnitOfWork`.
+  - `backend/src/modules/inventory/infrastructure/query_adapter.py` — `SqlAlchemyInventoryQueryAdapter`.
+  - `backend/src/modules/inventory/infrastructure/container.py` — `InventoryContainer`, `InventoryUoWFactory`, `default_inventory_uow_factory()`, and `build_inventory_container()`.
+  - `backend/src/modules/inventory/contracts/dtos.py` — `InventoryItemBalanceDTO`, `InventoryItemSnapshot`, and `InventoryMovementSnapshot`.
+  - `backend/src/modules/inventory/contracts/ports.py` — `InventoryQueryPort`.
+  - `backend/src/modules/inventory/contracts/events.py` — `INVENTORY_CONSUMED_V1`, `InventoryConsumedV1`, and `InventoryConsumptionPostedPayload`.
+  - `backend/src/modules/inventory/presentation/schemas.py` — Strict Pydantic v2 request/response schemas rejecting binary `float` and `bool` inputs.
+  - `backend/src/modules/inventory/presentation/dependencies.py` — `InventoryOutboxPumpPort` and FastAPI presentation dependency providers for `InventoryContainer` and `InventoryUnitOfWorkPort`.
+  - `backend/src/modules/inventory/presentation/router.py` — `/api/v1/inventory/items*` routes (`items`, `{item_id}`, `{item_id}/movements`, `{item_id}/purchases`, `{item_id}/consumptions`, `{item_id}/adjustments`).
 - `finance`:
   - `backend/src/modules/finance/domain/enums.py` — `ExpenseCategory`, `CapexAllocationMethod`.
   - `backend/src/modules/finance/application/ports.py` — `LotExpenseRepositoryPort`.
@@ -117,6 +137,10 @@ Use this index for single-hop navigation to target files without scanning the re
 - `backend/tests/unit/test_identity_adapters.py` — `Argon2PasswordHasher`, `JwtTokenProvider`, and `SqlAlchemyIdentityRepository` race-condition `IntegrityError` mapping tests.
 - `backend/tests/unit/test_identity_use_cases.py` — Unit tests for `RegisterOrganizationUseCase`, `AuthenticateUserUseCase`, `RefreshSessionUseCase`, and `GetCurrentActorUseCase`.
 - `backend/tests/unit/test_identity_http_contracts.py` — FastAPI HTTP contract tests for `/api/v1/auth/*`, RBAC `require_roles`, `get_tenant_uow` `SET LOCAL` wiring, and cross-site cookie flags.
+- `backend/tests/unit/test_inventory_domain.py` — `UnitOfMeasure`, SKU/name normalizers, `parse_signed_quantity_delta`, CPP math precision, zero-stock purchase, consumption valuation, adjustment rules, low-stock alerting, and `InventoryConsumedV1` serialization tests.
+- `backend/tests/unit/test_inventory_adapters.py` — `inventory` ORM-to-DDL alignment, repository `IntegrityError` / optimistic lock translation, and `InventoryQueryPort` compliance tests.
+- `backend/tests/unit/test_inventory_use_cases.py` — Unit tests for all 7 `inventory` use cases, `ProductionQueryPort` target lot validation, `client_event_id` idempotency, and `inventory.consumed.v1` outbox staging.
+- `backend/tests/unit/test_inventory_http_contracts.py` — FastAPI HTTP contract tests for `/api/v1/inventory/items*`, RBAC, cross-tenant `SET LOCAL` isolation, strict float/bool `422` rejection, `409` conflicts, idempotent replays, and `BackgroundTasks` outbox scheduling.
 - `backend/tests/unit/test_kernel_value_objects.py` — Quantization, arithmetic, negative checks, and `float`/`bool` `TypeError` tests.
 - `backend/tests/unit/test_outbox_registry.py` — `EventRegistry` registration, duplicate rejection, and lookup tests.
 - `backend/tests/unit/test_production_vertical_port.py` — `VerticalRegistry`, `BovineBreedingStrategy`, `BovineFatteningStrategy`, KPI break-even, and `TenantUnitOfWork` UUID validation tests.

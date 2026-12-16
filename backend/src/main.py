@@ -12,6 +12,10 @@ from src.modules.identity.infrastructure.container import (
     build_identity_container,
 )
 from src.modules.identity.presentation import router as identity_router
+from src.modules.inventory.infrastructure.container import (
+    InventoryContainer,
+    build_inventory_container,
+)
 from src.modules.inventory.presentation import router as inventory_router
 from src.modules.production.infrastructure.container import (
     ProductionContainer,
@@ -44,6 +48,7 @@ def create_app(
     settings: Settings | None = None,
     identity_container: IdentityContainer | None = None,
     production_container: ProductionContainer | None = None,
+    inventory_container: InventoryContainer | None = None,
     pump: OutboxPumpPort | None = None,
 ) -> FastAPI:
     resolved_settings = settings or get_settings()
@@ -51,6 +56,9 @@ def create_app(
         resolved_settings
     )
     resolved_production_container = production_container or build_production_container()
+    resolved_inventory_container = inventory_container or build_inventory_container(
+        production_query_port=resolved_production_container.query_port
+    )
     resolved_outbox_pump = pump or outbox_pump
 
     application = FastAPI(title=resolved_settings.app_name, lifespan=lifespan)
@@ -59,6 +67,8 @@ def create_app(
     application.state.identity_token_provider = resolved_identity_container.token_provider
     application.state.production_container = resolved_production_container
     application.state.production_query_port = resolved_production_container.query_port
+    application.state.inventory_container = resolved_inventory_container
+    application.state.inventory_query_port = resolved_inventory_container.query_port
     application.state.outbox_pump = resolved_outbox_pump
 
     application.add_middleware(

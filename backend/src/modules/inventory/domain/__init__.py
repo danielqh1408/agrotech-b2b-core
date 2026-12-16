@@ -1,3 +1,72 @@
+from src.modules.inventory.domain.cpp_calculator import (
+    AdjustmentValuationResult,
+    ConsumptionValuationResult,
+    PurchaseValuationResult,
+    calculate_adjustment_valuation,
+    calculate_consumption_valuation,
+    calculate_purchase_cpp,
+)
+from src.modules.inventory.domain.entities import InventoryItem, InventoryMovement
 from src.modules.inventory.domain.enums import InventoryMovementType
+from src.modules.inventory.domain.exceptions import (
+    ClosedTargetLotError,
+    ConcurrencyConflictError,
+    DuplicateClientEventError,
+    DuplicateInventoryItemError,
+    InsufficientStockError,
+    InvalidInventoryOperationError,
+    InventoryConflictError,
+    InventoryError,
+    InventoryItemNotFoundError,
+    InventoryNotFoundError,
+    TargetLotNotFoundError,
+)
+from src.modules.inventory.domain.ports import (
+    InventoryItemRepositoryPort,
+    InventoryMovementRepositoryPort,
+    InventoryOutboxPort,
+    InventoryUnitOfWorkPort,
+)
+from src.modules.inventory.domain.value_objects import (
+    UnitOfMeasure,
+    normalize_item_name,
+    normalize_notes,
+    normalize_sku,
+    parse_signed_quantity_delta,
+    require_aware_datetime,
+    require_non_negative_money,
+)
 
-__all__ = ["InventoryMovementType"]
+__all__ = [
+    "AdjustmentValuationResult",
+    "ClosedTargetLotError",
+    "ConcurrencyConflictError",
+    "ConsumptionValuationResult",
+    "DuplicateClientEventError",
+    "DuplicateInventoryItemError",
+    "InsufficientStockError",
+    "InvalidInventoryOperationError",
+    "InventoryConflictError",
+    "InventoryError",
+    "InventoryItem",
+    "InventoryItemNotFoundError",
+    "InventoryItemRepositoryPort",
+    "InventoryMovement",
+    "InventoryMovementRepositoryPort",
+    "InventoryMovementType",
+    "InventoryNotFoundError",
+    "InventoryOutboxPort",
+    "InventoryUnitOfWorkPort",
+    "PurchaseValuationResult",
+    "TargetLotNotFoundError",
+    "UnitOfMeasure",
+    "calculate_adjustment_valuation",
+    "calculate_consumption_valuation",
+    "calculate_purchase_cpp",
+    "normalize_item_name",
+    "normalize_notes",
+    "normalize_sku",
+    "parse_signed_quantity_delta",
+    "require_aware_datetime",
+    "require_non_negative_money",
+]

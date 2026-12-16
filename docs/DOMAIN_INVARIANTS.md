@@ -21,7 +21,7 @@ For each `InventoryItemModel` (`inventory.inventory_items`), let:
    - Stock decreases: `Q_next = Q_prev - Q_out`.
    - `avg_unit_cost_cop` remains unchanged (`C_next = C_prev`).
    - Movement cost: `total_cost_cop = Q_out * C_prev`.
-   - Stages an outbox event (`InventoryConsumptionPostedPayload` in `backend/src/modules/inventory/contracts/events.py`) so `finance` creates a `lot_expenses` record with category `INVENTORY_CONSUMPTION` and deduplication key `(organization_id, source_event_id)`.
+   - Stages an outbox event (`InventoryConsumedV1` (`inventory.consumed.v1`) / `InventoryConsumptionPostedPayload` in `backend/src/modules/inventory/contracts/events.py`) so `finance` creates a `lot_expenses` record with category `INVENTORY_CONSUMPTION` and deduplication key `(organization_id, source_event_id)`.
 3. **`ADJUSTMENT`:** Adjusts `current_stock` with explicit audit notes; positive adjustments preserve or update unit cost cleanly without violating `current_stock >= 0`.
 
 ## 3. Linear CAPEX Daily Amortization & Proration

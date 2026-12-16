@@ -33,7 +33,7 @@ Use this index for single-hop navigation to target files without scanning the re
 - `backend/alembic/env.py` — Offline/online migration runner using `get_direct_db_url()`.
 - `backend/alembic/versions/001_initial_isolated_schemas.py` — Initial DDL for all 5 schemas, ENUMs, constraints, append-only triggers, and fail-closed RLS policies.
 - `backend/scripts/provision_neon_runtime_role.sql` — Least-privilege `app_runtime` (`NOBYPASSRLS`) and `marketplace_runtime` provisioning script.
-- `backend/src/main.py` — FastAPI entry point, `lifespan` startup outbox drain, `IdentityContainer` composition root wiring, CORS middleware, router registration, and `GET /health`.
+- `backend/src/main.py` — FastAPI entry point, `lifespan` startup outbox drain, `IdentityContainer` and `ProductionContainer` composition root wiring, `OutboxPump` state binding, CORS middleware, router registration, and `GET /health`.
 - `backend/src/shared/config.py` — Pydantic `Settings` (`POOLED_DB_URL`, `DIRECT_DB_URL`, `CORS_ALLOWED_ORIGINS`, `JWT_*`, `AUTH_COOKIE_*`).
 - `backend/src/shared/database.py` — SQLAlchemy `Base`, pooled async engine (`statement_cache_size=0`), `get_direct_db_url()`, and `TenantUnitOfWork` (`SET LOCAL`, `organization_id` property).
 - `backend/src/shared/kernel/errors.py` — `DomainError`, `InvariantViolationError`, `ConcurrencyConflictError`.
@@ -70,12 +70,33 @@ Use this index for single-hop navigation to target files without scanning the re
   - `backend/src/modules/identity/presentation/router.py` — `/api/v1/auth` router (`POST /register`, `POST /login`, `POST /refresh`, `POST /logout`, `GET /me`).
 - `production`:
   - `backend/src/modules/production/domain/enums.py` — `SectorType`, `LotType`, `LotStatus`, `MarketLockStatus`, `LivestockEventType`.
-  - `backend/src/modules/production/domain/ports.py` — `ProductionVerticalPort`, `ProductionVerticalFactory`, `VerticalKPIResult`.
-  - `backend/src/modules/production/application/ports.py` — `ProductionLotRepositoryPort`.
+  - `backend/src/modules/production/domain/exceptions.py` — `ProductionError`, `ProductionValidationError`, `InvalidDaneMunicipalityCodeError`, `InvalidProductionFieldError`, `UnsupportedVerticalError`, `DisallowedLivestockEventError`, `InvalidTransferError`, `ProductionNotFoundError`, `FarmNotFoundError`, `ProductionLotNotFoundError`, `ProductionConflictError`, `DuplicateLotCodeError`, `ClosedLotMutationError`, `InsufficientAvailableHeadsError`, `LotCloseConflictError`, `ReservationConflictError`, `DuplicateClientEventError`.
+  - `backend/src/modules/production/domain/value_objects.py` — `DaneMunicipalityCode`, `parse_area_hectares()`, `derive_market_lock_status()`, and `derive_transfer_client_event_ids()`.
+  - `backend/src/modules/production/domain/entities.py` — `Farm`, `ProductionLot`, and `LivestockEvent`.
+  - `backend/src/modules/production/domain/ports.py` — `ProductionVerticalPort`, `VerticalKPIResult`, `FarmRepositoryPort`, `ProductionLotRepositoryPort`, `LivestockEventRepositoryPort`, `ProductionOutboxPort`, `ProductionUnitOfWorkPort`.
+  - `backend/src/modules/production/domain/strategies.py` — `BovineBreedingStrategy`, `BovineFatteningStrategy`, `VerticalRegistry`, and `build_default_vertical_registry()`.
+  - `backend/src/modules/production/application/ports.py` — Re-exports `FarmRepositoryPort`, `ProductionLotRepositoryPort`, `LivestockEventRepositoryPort`, `ProductionOutboxPort`, `ProductionUnitOfWorkPort`, `ProductionVerticalPort`, `VerticalRegistry`.
+  - `backend/src/modules/production/application/dtos.py` — Command/query/result DTOs and snapshot mappers (`to_farm_snapshot`, `to_lot_snapshot`, `to_livestock_event_snapshot`).
+  - `backend/src/modules/production/application/use_cases/create_farm.py` — `CreateFarmUseCase`.
+  - `backend/src/modules/production/application/use_cases/list_farms.py` — `ListFarmsUseCase`.
+  - `backend/src/modules/production/application/use_cases/create_production_lot.py` — `CreateProductionLotUseCase`.
+  - `backend/src/modules/production/application/use_cases/list_production_lots.py` — `ListProductionLotsUseCase`.
+  - `backend/src/modules/production/application/use_cases/get_production_lot_detail.py` — `GetProductionLotDetailUseCase`.
+  - `backend/src/modules/production/application/use_cases/record_livestock_event.py` — `RecordLivestockEventUseCase`.
+  - `backend/src/modules/production/application/use_cases/transfer_weaned_calves.py` — `TransferWeanedCalvesUseCase`.
+  - `backend/src/modules/production/application/use_cases/close_production_lot.py` — `CloseProductionLotUseCase`.
+  - `backend/src/modules/production/application/use_cases/reserve_lot_offer.py` — `ReserveLotOfferUseCase`.
+  - `backend/src/modules/production/application/use_cases/release_lot_offer.py` — `ReleaseLotOfferUseCase`.
   - `backend/src/modules/production/infrastructure/models.py` — `FarmModel`, `ProductionLotModel`, `LivestockEventModel`.
-  - `backend/src/modules/production/contracts/dtos.py` — `LotSnapshotDTO`.
-  - `backend/src/modules/production/contracts/events.py` — `WeaningCostTransferPayload`, `LotMortalityRecordedPayload`.
-  - `backend/src/modules/production/presentation/router.py` — `/api/v1/production` router skeleton.
+  - `backend/src/modules/production/infrastructure/repository.py` — `SqlAlchemyFarmRepository`, `SqlAlchemyProductionLotRepository`, `SqlAlchemyLivestockEventRepository`, `SqlAlchemyProductionOutboxAdapter`, `SqlAlchemyProductionUnitOfWork`.
+  - `backend/src/modules/production/infrastructure/query_adapter.py` — `SqlAlchemyProductionQueryAdapter`.
+  - `backend/src/modules/production/infrastructure/container.py` — `ProductionContainer`, `ProductionUoWFactory`, and `build_production_container()`.
+  - `backend/src/modules/production/contracts/dtos.py` — `FarmSnapshot`, `LotSnapshot` (`LotSnapshotDTO`), `LivestockEventSnapshot`.
+  - `backend/src/modules/production/contracts/ports.py` — `ProductionQueryPort`.
+  - `backend/src/modules/production/contracts/events.py` — `LivestockEventRecordedV1`, `LotTransferredV1`, `WeaningCostTransferPayload`, `LotMortalityRecordedPayload`.
+  - `backend/src/modules/production/presentation/schemas.py` — Strict Pydantic v2 schemas rejecting binary `float` and `bool` inputs.
+  - `backend/src/modules/production/presentation/dependencies.py` — `OutboxPumpPort` and FastAPI presentation dependency providers for `ProductionContainer` and `ProductionUnitOfWorkPort`.
+  - `backend/src/modules/production/presentation/router.py` — `/api/v1/{farms,lots,lots/transfers,lots/{lot_id},lots/{lot_id}/events,lots/{lot_id}/close}` routes.
 - `inventory`:
   - `backend/src/modules/inventory/domain/enums.py` — `InventoryMovementType`.
   - `backend/src/modules/inventory/application/ports.py` — `InventoryItemRepositoryPort`.
@@ -98,7 +119,11 @@ Use this index for single-hop navigation to target files without scanning the re
 - `backend/tests/unit/test_identity_http_contracts.py` — FastAPI HTTP contract tests for `/api/v1/auth/*`, RBAC `require_roles`, `get_tenant_uow` `SET LOCAL` wiring, and cross-site cookie flags.
 - `backend/tests/unit/test_kernel_value_objects.py` — Quantization, arithmetic, negative checks, and `float`/`bool` `TypeError` tests.
 - `backend/tests/unit/test_outbox_registry.py` — `EventRegistry` registration, duplicate rejection, and lookup tests.
-- `backend/tests/unit/test_production_vertical_port.py` — `ProductionVerticalFactory` protocol compliance and `TenantUnitOfWork` UUID validation tests.
+- `backend/tests/unit/test_production_vertical_port.py` — `VerticalRegistry`, `BovineBreedingStrategy`, `BovineFatteningStrategy`, KPI break-even, and `TenantUnitOfWork` UUID validation tests.
+- `backend/tests/unit/test_production_domain.py` — `DaneMunicipalityCode`, area validation, `ProductionLot` quantity conservation, `MarketLockStatus` transitions, biological delta invariants, lot closing rules, and UUIDv5 transfer key tests.
+- `backend/tests/unit/test_production_adapters.py` — ORM-to-DDL alignment, repository `IntegrityError` and optimistic lock translation, `ProductionQueryPort` compliance, and `InProcessOutboxPump` delivery tests.
+- `backend/tests/unit/test_production_use_cases.py` — Unit tests for all 10 `production` use cases, deterministic ascending UUID lock ordering, `client_event_id` idempotency, and offer reservation protection.
+- `backend/tests/unit/test_production_http_contracts.py` — FastAPI HTTP contract tests for `/api/v1/farms` and `/api/v1/lots/*`, RBAC, cross-tenant `SET LOCAL` isolation, strict float/bool `422` rejection, `409` conflicts, idempotent replays, and `BackgroundTasks` outbox scheduling.
 
 ### Frontend PWA (`frontend/`)
 - `frontend/package.json`, `frontend/tsconfig.json`, `frontend/vite.config.ts`, `frontend/tailwind.config.js`, `frontend/postcss.config.js`, `frontend/index.html`, `frontend/public/manifest-icon.svg`.

@@ -1,13 +1,19 @@
-from typing import Protocol
-from uuid import UUID
+from src.modules.production.domain.ports import (
+    FarmRepositoryPort,
+    LivestockEventRepositoryPort,
+    ProductionLotRepositoryPort,
+    ProductionOutboxPort,
+    ProductionUnitOfWorkPort,
+    ProductionVerticalPort,
+)
+from src.modules.production.domain.strategies import VerticalRegistry
 
-from src.modules.production.contracts.dtos import LotSnapshotDTO
-
-
-class ProductionLotRepositoryPort(Protocol):
-    async def get_lot_snapshot(
-        self,
-        organization_id: UUID,
-        lot_id: UUID,
-    ) -> LotSnapshotDTO | None:
-        ...
+__all__ = [
+    "FarmRepositoryPort",
+    "LivestockEventRepositoryPort",
+    "ProductionLotRepositoryPort",
+    "ProductionOutboxPort",
+    "ProductionUnitOfWorkPort",
+    "ProductionVerticalPort",
+    "VerticalRegistry",
+]

@@ -1,9 +1,11 @@
-from typing import Protocol
-from uuid import UUID
+from src.modules.identity.domain.ports import (
+    IdentityRepositoryPort,
+    PasswordHasherPort,
+    TokenProviderPort,
+)
 
-from src.modules.identity.contracts.dtos import OrganizationSummary
-
-
-class OrganizationRepositoryPort(Protocol):
-    async def get_organization(self, organization_id: UUID) -> OrganizationSummary | None:
-        ...
+__all__ = [
+    "IdentityRepositoryPort",
+    "PasswordHasherPort",
+    "TokenProviderPort",
+]

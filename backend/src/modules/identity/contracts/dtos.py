@@ -1,7 +1,14 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from src.modules.identity.domain.enums import MemberRole
+from src.modules.identity.domain.enums import ActorRole
+
+
+@dataclass(frozen=True, slots=True)
+class TenantActor:
+    user_id: UUID
+    organization_id: UUID
+    role: ActorRole
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,4 +23,4 @@ class OrganizationSummary:
 class MemberContext:
     organization_id: UUID
     user_id: UUID
-    member_role: MemberRole
+    member_role: ActorRole

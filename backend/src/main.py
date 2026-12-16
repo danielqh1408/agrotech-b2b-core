@@ -7,10 +7,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from src.modules.finance.presentation import router as finance_router
+from src.modules.identity.infrastructure.container import (
+    IdentityContainer,
+    build_identity_container,
+)
 from src.modules.identity.presentation import router as identity_router
 from src.modules.inventory.presentation import router as inventory_router
 from src.modules.production.presentation import router as production_router
-from src.shared.config import get_settings
+from src.shared.config import Settings, get_settings
 from src.shared.database import dispose_engine
 from src.shared.outbox import EventRegistry, InProcessOutboxPump
 
@@ -31,12 +35,21 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await dispose_engine()
 
 
-def create_app() -> FastAPI:
-    settings = get_settings()
-    application = FastAPI(title=settings.app_name, lifespan=lifespan)
+def create_app(
+    settings: Settings | None = None,
+    identity_container: IdentityContainer | None = None,
+) -> FastAPI:
+    resolved_settings = settings or get_settings()
+    resolved_identity_container = identity_container or build_identity_container(
+        resolved_settings
+    )
+    application = FastAPI(title=resolved_settings.app_name, lifespan=lifespan)
+    application.state.settings = resolved_settings
+    application.state.identity_container = resolved_identity_container
+    application.state.identity_token_provider = resolved_identity_container.token_provider
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_allowed_origins,
+        allow_origins=resolved_settings.cors_allowed_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -50,8 +63,8 @@ def create_app() -> FastAPI:
     async def health_check() -> HealthResponse:
         return HealthResponse(
             status="ok",
-            service=settings.app_name,
-            environment=settings.app_env,
+            service=resolved_settings.app_name,
+            environment=resolved_settings.app_env,
         )
 
     return application

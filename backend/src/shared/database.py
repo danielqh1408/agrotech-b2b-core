@@ -67,6 +67,10 @@ class TenantUnitOfWork:
         self._session_factory = session_factory
         self._session: AsyncSession | None = None
 
+    @property
+    def organization_id(self) -> UUID:
+        return self._organization_id
+
     async def __aenter__(self) -> AsyncSession:
         factory = self._session_factory or get_session_factory()
         session = factory()

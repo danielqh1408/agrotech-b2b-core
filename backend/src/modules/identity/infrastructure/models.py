@@ -1,12 +1,12 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ENUM as PG_ENUM
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.modules.identity.domain.enums import MemberRole
+from src.modules.identity.domain.enums import ActorRole
 from src.shared.database import Base
 
 
@@ -43,7 +43,14 @@ class UserModel(Base):
 
 class OrganizationMemberModel(Base):
     __tablename__ = "organization_members"
-    __table_args__ = {"schema": "identity"}
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "user_id",
+            name="uq_organization_members_org_user",
+        ),
+        {"schema": "identity"},
+    )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     organization_id: Mapped[UUID] = mapped_column(
@@ -56,8 +63,8 @@ class OrganizationMemberModel(Base):
         ForeignKey("identity.users.id"),
         nullable=False,
     )
-    member_role: Mapped[MemberRole] = mapped_column(
-        PG_ENUM(MemberRole, name="member_role_enum", schema="identity", create_type=False),
+    member_role: Mapped[ActorRole] = mapped_column(
+        PG_ENUM(ActorRole, name="member_role_enum", schema="identity", create_type=False),
         nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(

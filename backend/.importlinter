@@ -29,4 +29,6 @@ forbidden_modules =
     sqlalchemy
     pydantic
     asyncpg
+    argon2
+    jwt
     src.shared.database

@@ -1,0 +1,17 @@
+from enum import StrEnum
+
+
+class ExpenseCategory(StrEnum):
+    FEED_MINERALS = "FEED_MINERALS"
+    VETERINARY = "VETERINARY"
+    PASTURE_RENT = "PASTURE_RENT"
+    LABOR = "LABOR"
+    TRANSPORT = "TRANSPORT"
+    UTILITIES = "UTILITIES"
+    INVENTORY_CONSUMPTION = "INVENTORY_CONSUMPTION"
+    OTHER = "OTHER"
+
+
+class CapexAllocationMethod(StrEnum):
+    BY_HEAD_COUNT = "BY_HEAD_COUNT"
+    EQUAL_PER_LOT = "EQUAL_PER_LOT"

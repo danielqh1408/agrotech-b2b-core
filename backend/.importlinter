@@ -1,0 +1,32 @@
+[importlinter]
+root_packages =
+    src
+include_external_packages = True
+
+[importlinter:contract:module-boundary-isolation]
+name = Modules may only import from other modules via contracts or src.shared
+type = independence
+modules =
+    src.modules.identity
+    src.modules.production
+    src.modules.inventory
+    src.modules.finance
+ignore_imports =
+    src.modules.** -> src.modules.*.contracts
+    src.modules.** -> src.modules.*.contracts.**
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:domain-layer-purity]
+name = Domain layers must not import infrastructure or web frameworks
+type = forbidden
+source_modules =
+    src.modules.identity.domain
+    src.modules.production.domain
+    src.modules.inventory.domain
+    src.modules.finance.domain
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    pydantic
+    asyncpg
+    src.shared.database
